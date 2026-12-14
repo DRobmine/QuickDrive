@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Quick Drive</title>
+  <link rel="icon" href="data:," />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b1018;
+      color: #f0f6fc;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+      z-index: 4;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .panel {
+      background: rgba(13, 17, 23, 0.78);
+      border: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(6px);
+      border-radius: 10px;
+      padding: 10px 14px;
+      pointer-events: auto;
+    }
+    .hud-title { font-weight: 700; font-size: 16px; }
+    .hud-sub { font-size: 12px; color: #9da7b3; margin-top: 2px; }
+    .action-row {
+      margin-top: 8px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    #leaderboard-list {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      font-size: 12px;
+      color: #c9d1d9;
+      text-align: left;
+      min-width: 175px;
+    }
+    .lb-row { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; }
+    .lb-row.me { color: #58a6ff; font-weight: 700; }
+    .lb-row.out { color: #8b949e; text-decoration: line-through; }
+    #speed-lines {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.15s ease;
+      background: radial-gradient(circle at center, transparent 48%, rgba(88, 166, 255, 0.16) 78%, rgba(180, 225, 255, 0.3) 100%);
+      z-index: 3;
+    }
+    #washer-overlay {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.2s ease;
+      background:
+        radial-gradient(circle at 25% 30%, rgba(235, 245, 255, 0.75), transparent 28%),
+        radial-gradient(circle at 70% 45%, rgba(220, 238, 255, 0.72), transparent 32%),
+        radial-gradient(circle at 48% 75%, rgba(240, 248, 255, 0.65), transparent 30%),
+        rgba(200, 225, 250, 0.38);
+      z-index: 5;
+    }
+    #highbeam-flash {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.08s ease;
+      background: rgba(255, 250, 220, 0.6); z-index: 6;
+    }
+
+    /* Сенсорное управление для телефонов */
+    #touch-controls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 0 calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 9;
+      touch-action: none;
+    }
+    .touch-cluster {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .pad-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      background: rgba(22, 27, 34, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f0f6fc;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+      touch-action: none;
+    }
+    .pad-btn.active, .pad-btn:active {
+      background: rgba(56, 139, 253, 0.72);
+      border-color: #79c0ff;
+      transform: scale(0.96);
+    }
+    .pad-btn.gas.active, .pad-btn.gas:active {
+      background: rgba(46, 160, 67, 0.78);
+      border-color: #56d364;
+    }
+    .pad-btn.brake.active, .pad-btn.brake:active {
+      background: rgba(248, 81, 73, 0.78);
+      border-color: #ff7b72;
+    }
+
+    #passenger-bar {
+      position: fixed;
+      bottom: calc(92px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      gap: 8px;
+      z-index: 10;
+      pointer-events: auto;
+      background: rgba(13, 17, 23, 0.9);
+      border: 1px solid rgba(255,255,255,0.2);
+      padding: 8px 12px;
+      border-radius: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 94vw;
+    }
+    button {
+      background: #238636;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover { background: #2ea043; }
+    button.nitro { background: #1f6feb; }
+    button.nitro:hover { background: #388bfd; }
+    button.prank { background: #9e6a03; }
+    button.prank:hover { background: #bb8009; }
+    button.secondary { background: #30363d; }
+    button.secondary:hover { background: #3c444d; }
+    #banner, #lobby-overlay {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: rgba(13, 17, 23, 0.94); border: 1px solid rgba(255,255,255,0.22);
+      padding: 20px 24px; border-radius: 14px; text-align: center; display: none; z-index: 15;
+      min-width: 280px; max-width: 92vw;
+    }
+    #banner-standings {
+      margin: 10px 0 14px; text-align: left; font-size: 13px; color: #e6edf3;
+      background: rgba(255,255,255,0.05); border-radius: 8px; padding: 8px 12px;
+    }
+    .standing-row { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
+    .standing-row.gold { color: #f2cc60; font-weight: 700; }
+    .standing-row.silver { color: #c9d1d9; font-weight: 600; }
+    .standing-row.bronze { color: #d29922; font-weight: 600; }
+
+    @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+      #touch-controls {
+        display: flex;
+      }
+      .top-bar {
+        flex-direction: column;
+        gap: 6px;
+      }
+      .panel {
+        padding: 7px 10px;
+        width: 100%;
+      }
+      .hud-title { font-size: 13px; }
+      .hud-sub { font-size: 11px; }
+      button {
+        padding: 6px 9px;
+        font-size: 11px;
+        border-radius: 7px;
+      }
+      .stats-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        text-align: left !important;
+      }
+      #leaderboard-list {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="speed-lines"></div>
+  <div id="washer-overlay"></div>
+  <div id="highbeam-flash"></div>
+
+  <div id="hud">
+    <div class="top-bar">
+      <div class="panel">
+        <div class="hud-title" id="room-label">Комната: ---</div>
+        <div class="hud-sub" id="status-label">Загрузка...</div>
+        <div class="action-row">
+          <button id="start-btn">Старт (Enter)</button>
+          <button id="nitro-btn" class="nitro">Нитро (Q)</button>
+          <button id="cam-btn" class="secondary">Камера: Салон (E)</button>
+          <button id="lookback-btn" class="secondary">Назад (C)</button>
+          <button id="wiper-btn" class="secondary">Дворники (R)</button>
+          <button id="weather-btn" class="secondary">Дождь (B)</button>
+          <button id="night-btn" class="secondary">Ночь/День (N)</button>
+        </div>
+      </div>
+      <div class="panel stats-row" style="text-align: right;">
+        <div class="hud-title" id="place-label">Место: 1 / 1</div>
+        <div class="hud-title" id="speed-label" style="font-size: 14px;">0 км/ч</div>
+        <div class="hud-sub" id="nitro-label">Нитро: Готово (Q)</div>
+        <div class="hud-sub" id="dist-label">Дистанция: 0 м</div>
+        <div class="hud-sub" id="alive-label">Живых в заезде: 1</div>
+        <div class="hud-sub" id="role-label">Режим: Водитель</div>
+        <div id="leaderboard-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="touch-controls" aria-label="Сенсорное управление">
+    <div class="touch-cluster">
+      <button type="button" class="pad-btn" id="touch-left">◀</button>
+      <button type="button" class="pad-btn" id="touch-right">▶</button>
+    </div>
+    <div class="touch-cluster">
+      <button type="button" class="pad-btn brake" id="touch-brake">ТОРМОЗ</button>
+      <button type="button" class="pad-btn gas" id="touch-gas">ГАЗ</button>
+    </div>
+  </div>
+
+  <div id="lobby-overlay">
+    <div style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Ожидание игроков в комнате</div>
+    <div id="lobby-players-list" style="font-size: 13px; color: #c9d1d9; margin-bottom: 14px;"></div>
+    <button id="lobby-start-btn">Начать заезд (Enter)</button>
+  </div>
+
+  <div id="passenger-bar">
+    <span id="target-driver-label" style="align-self: center; font-size: 13px; margin-right: 4px;">Пассажир у: ---</span>
+    <button id="switch-driver-btn" class="secondary">Сменить водителя (Tab)</button>
+    <button id="prank-honk" class="prank">Гудок (H)</button>
+    <button id="prank-beam" class="prank">Дальний (F)</button>
+    <button id="prank-washer" class="prank">Омывайка (Space)</button>
+  </div>
+
+  <div id="banner">
+    <div id="banner-text" style="font-size: 18px; font-weight: 700; margin-bottom: 4px;"></div>
+    <div id="banner-standings"></div>
+    <div style="font-size: 12px; color: #9da7b3; margin-bottom: 12px;">Нажми Enter или кнопку ниже, чтобы начать новый заезд</div>
+    <button id="restart-btn">Новый заезд (Enter)</button>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
