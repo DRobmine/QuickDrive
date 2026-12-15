@@ -8,7 +8,9 @@ export const ROAD_SEG_LEN = 12;
 export const DASH_STEP = 14;
 export const DASH_COUNT = 18;
 export const DASH_LOOP_LEN = DASH_STEP * DASH_COUNT;
-export const MIN_GAP_IN_LANE = 22;
+export const MIN_GAP_IN_LANE = 24;
+const CROSS_LANE_WINDOW = 14;
+const MAX_CARS_ABREAST = 2;;
 
 const TRAFFIC_COLORS = [0x388bfd, 0xd29922, 0x8b949e, 0xa371f7, 0x3fb950, 0xf85149, 0x58a6ff, 0xe6edf3];
 const CAR_TYPES = ["sedan", "suv", "van"];
@@ -98,16 +100,29 @@ export function createWorld(scene) {
   const roadsideProps = [];
 
   function canPlaceInLane(laneIdx, candidateDist, carsList, ignoreIdx = -1) {
-    const laneX = LANE_CENTERS[laneIdx];
-    for (let i = 0; i < carsList.length; i++) {
-      if (i === ignoreIdx) continue;
-      const c = carsList[i];
-      if (Math.abs(c.laneX - laneX) < 0.2 && Math.abs(c.worldDist - candidateDist) < MIN_GAP_IN_LANE) {
+  const laneX = LANE_CENTERS[laneIdx];
+  let abreastCount = 0;
+
+  for (let i = 0; i < carsList.length; i++) {
+    if (i === ignoreIdx) continue;
+    const c = carsList[i];
+    const distDiff = Math.abs(c.worldDist - candidateDist);
+
+    // Проверка дистанции в той же полосе
+    if (Math.abs(c.laneX - laneX) < 0.2 && distDiff < MIN_GAP_IN_LANE) {
+      return false;
+    }
+
+    // Проверка, сколько машин уже стоит рядом поперёк дороги
+    if (distDiff < CROSS_LANE_WINDOW) {
+      abreastCount++;
+      if (abreastCount >= MAX_CARS_ABREAST) {
         return false;
       }
     }
-    return true;
   }
+  return true;
+}
 
   function randomPlate() {
     const num = Math.floor(100 + rng() * 899);

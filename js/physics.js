@@ -2,7 +2,7 @@ import { ROAD_WIDTH } from "./world.js";
 
 export const CRUISE_SPEED = 70;          // обычная скорость без газа: 252 км/ч (70 м/с)
 export const GAS_TARGET_SPEED = 88;      // скорость при нажатии газа: ~317 км/ч (88 м/с)
-export const BRAKE_SPEED = 36;           // тормоз: ~130 км/ч (36 м/с)
+export const BRAKE_SPEED = 16;           // тормоз: ~58 км/ч (медленнее трафика, минимум трафика ~72 км/ч)
 export const NITRO_SPEED = 102;          // нитро: ~367 км/ч (102 м/с)
 
 export function createPhysicsController(ctx, steeringGroup, callbacks) {
@@ -33,14 +33,14 @@ export function createPhysicsController(ctx, steeringGroup, callbacks) {
             ? BRAKE_SPEED
             : CRUISE_SPEED;
 
-      const accelRate = nitroActive ? 6.5 : 5.2;
+      const accelRate = nitroActive ? 6.5 : braking ? 8.5 : 5.2;
       ps.speed += (targetSpeed - ps.speed) * Math.min(1, dt * accelRate);
       ps.distanceM += ps.speed * dt;
       ps.bestDistanceM = Math.max(ps.bestDistanceM, ps.distanceM);
 
       if (ctrl.left) steerInput -= 1;
       if (ctrl.right) steerInput += 1;
-      ps.vx += (steerInput * 16.0 - ps.vx) * Math.min(1, dt * 11.5);
+      ps.vx += (steerInput * 16.5 - ps.vx) * Math.min(1, dt * 12);
       ps.x += ps.vx * dt;
 
       if (Math.abs(ps.x) > ROAD_WIDTH / 2 - 0.85) {

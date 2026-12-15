@@ -136,7 +136,7 @@ function startLocalRace(seed = ctx.currentSeed) {
     targetDriverId: null,
     nitroRemaining: 0,
     nitroCooldown: 0,
-  }); 
+  });
   for (const p of ctx.roomPlayers) {
     p.role = "driver";
     p.distance_m = 0;
